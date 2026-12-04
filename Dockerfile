@@ -41,6 +41,10 @@ apk add --no-cache --virtual=build-dependencies \
   make -j"$(nproc)" && \
   make install ) && \
   ruby -v && \
+  for bin in ruby bundle bundler gem irb erb rake; do \
+    [ -e "/usr/local/bin/${bin}" ] && ln -sf "/usr/local/bin/${bin}" "/usr/bin/${bin}"; \
+  done && \
+  bundle config set --local deployment 'true' && \
   bundle config set --local deployment 'true' && \
   bundle config set --local without 'development test exclude' && \
   bundle config set silence_root_warning true && \
