@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM ghcr.io/linuxserver/baseimage-alpine-nginx:edge
+FROM ghcr.io/linuxserver/baseimage-alpine-nginx:3.24
 
 ARG BUILD_DATE
 ARG VERSION
@@ -14,31 +14,13 @@ ENV RAILS_ENV="production" \
     MASTODON_USE_LIBVIPS="true"
 
 RUN \
-  apk add --no-cache \
-    ffmpeg \
-    file \
-    libpq \
-    libidn \
-    nodejs \
-    ruby \
-    ruby-bundler \
-    ruby-rdoc \
-    vips \
-    vips-heif \
-    yaml && \
-  apk add --no-cache --virtual=build-dependencies \
-    build-base \
-    icu-dev \
-    libidn-dev \
-    libpq-dev \
-    libxml2-dev \
-    libxslt-dev \
-    linux-headers \
-    npm \
-    openssl-dev \
-    ruby-dev \
-    vips-dev \
-    yaml-dev && \
+apk add --no-cache \
+  ffmpeg file libpq libidn nodejs vips vips-heif yaml \
+  gmp libffi zlib && \
+apk add --no-cache --virtual=build-dependencies \
+  build-base gmp-dev icu-dev libffi-dev libidn-dev libpq-dev \
+  libxml2-dev libxslt-dev linux-headers npm openssl-dev \
+  vips-dev yaml-dev zlib-dev && \
   echo "**** install mastodon ****" && \
   mkdir -p /app/www && \
   curl -fsSL -o \
@@ -48,6 +30,17 @@ RUN \
     /tmp/mastodon.tar.gz -C \
     /app/www/ --strip-components=1 && \
   cd /app/www && \
+  echo "**** build ruby ****" && \
+  RUBY_VERSION="$(cat .ruby-version)" && \
+  curl -fsSL -o /tmp/ruby.tar.gz \
+  "https://cache.ruby-lang.org/pub/ruby/${RUBY_VERSION%.*}/ruby-${RUBY_VERSION}.tar.gz" && \
+  mkdir -p /tmp/ruby-src && \
+  tar xf /tmp/ruby.tar.gz -C /tmp/ruby-src --strip-components=1 && \
+  ( cd /tmp/ruby-src && \
+  ./configure --prefix=/usr/local --disable-install-doc --disable-yjit && \
+  make -j"$(nproc)" && \
+  make install ) && \
+  ruby -v && \
   bundle config set --local deployment 'true' && \
   bundle config set --local without 'development test exclude' && \
   bundle config set silence_root_warning true && \
